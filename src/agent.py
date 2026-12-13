@@ -13,3 +13,15 @@ from src.tools import (
     predict_refund_risk,
     search_policy,
 )
+
+
+def perceive(message):
+    refs = re.findall(r"\bORD(?!ERS?\b)[\w-]*", message, re.I)
+    category = classify_ticket(message)[0] if message.strip() else None
+    return dict(
+        text=message,
+        order_id=refs[-1] if refs else None,
+        category=category,
+        valid=bool(message.strip())
+        and all(re.fullmatch("ORD[0-9]{6}", r) for r in refs),
+    )
