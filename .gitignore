@@ -10,6 +10,8 @@
 /Pasted*.md
 *prompt*.md
 prompts/**/*.md
+!/prompts/system_prompt.md
+/*[Aa]ssignment*.md
 .env*
 .venv*
 work/

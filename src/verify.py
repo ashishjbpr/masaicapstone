@@ -11,7 +11,7 @@ import pandas as pd
 from src.agent import Memory, actions, perceive, run_agent
 from src.data import clean_orders, read_orders
 from src.features import build_features
-from src.llm import REFUSAL, build_prompt, mock_llm
+from src.llm import REFUSAL, TEMPLATE, build_prompt, mock_llm
 from src.predict import RISK_THRESHOLD, load_model, predict_batch, predict_one
 from src.rag import OUT, answer, retrieve, section_chunks
 from src.text import classify_ticket, clean_text, tfidf_manual
@@ -62,6 +62,11 @@ class Acceptance(unittest.TestCase):
             classify_ticket("my order has not arrived and it is late")[0],
             "late_delivery",
         )
+
+    def test_committed_prompt(self):
+        self.assertEqual(Path("prompts/system_prompt.md").read_text(encoding="utf8"), TEMPLATE)
+        for label in ("Goal", "Context", "Constraint", "Format", "Example"):
+            self.assertIn(label, TEMPLATE.splitlines())
 
     def test_policy(self):
         self.assertEqual(
