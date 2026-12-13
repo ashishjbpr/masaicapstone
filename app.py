@@ -3,10 +3,12 @@
 from datetime import date
 from threading import Lock
 from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from src.agent import run_agent, Memory
-from src.predict import predict_one, RISK_THRESHOLD
+
+from src.agent import Memory, run_agent
+from src.predict import RISK_THRESHOLD, predict_one
 from src.text import classify_ticket
 
 app = FastAPI(title="Swiggy Care Copilot")

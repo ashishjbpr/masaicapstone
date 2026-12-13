@@ -8,6 +8,7 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from sklearn.metrics.pairwise import cosine_similarity
 
 from src.data import report
+from src.llm import REFUSAL, build_prompt, mock_llm
 from src.text import embed
 
 STORE = Path("data/processed/policies.json")
@@ -141,8 +142,6 @@ def compare(sections, fixed):
     ]
 
 
-from src.llm import REFUSAL, build_prompt, mock_llm
-
 MIN_SCORE = 0.20
 
 
@@ -204,4 +203,3 @@ A trained risk model suits refund prediction because historical outcomes quantif
 
 if __name__ == "__main__":
     evaluate()
-

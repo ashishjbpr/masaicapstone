@@ -2,9 +2,27 @@ from datetime import date
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import (
+    GridSearchCV,
+    RandomizedSearchCV,
+    StratifiedKFold,
+    cross_val_score,
+    train_test_split,
+)
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
 
 from src.data import report
 
@@ -37,17 +55,6 @@ def split():
 
 CV = StratifiedKFold(5, shuffle=True, random_state=42)
 
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
-
 
 def logistic(penalty="l2"):
     return make_pipeline(
@@ -69,11 +76,6 @@ def metrics(y, p, t=0.5):
         F1=f1_score(y, flag),
         AUC=roc_auc_score(y, p),
     )
-
-
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import cross_val_score
-from xgboost import XGBClassifier
 
 
 def baselines(x, y):
@@ -98,9 +100,6 @@ def baselines(x, y):
             overfit="likely" if gap > 0.05 else "limited evidence",
         )
     return models, scores
-
-
-from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 
 
 def tune(x, y, models, scores):
@@ -147,9 +146,6 @@ def costs(y, p):
     table.index.name = "threshold"
     table["cost INR"] = 15 * table.FP + 120 * table.FN
     return table
-
-
-from sklearn.inspection import permutation_importance
 
 
 def explain(x, y, z, w, models):
@@ -290,4 +286,3 @@ if __name__ == "__main__":
     models, scores = baselines(x, y)
     search = tune(x, y, models, scores)
     evaluate(x, z, y, w, models, scores, search)
-

@@ -2,11 +2,13 @@
 
 import json
 from time import perf_counter
-import requests
+
 import numpy as np
 import pandas as pd
+import requests
+
 from src.data import report
-from src.predict import predict_one, predict_batch
+from src.predict import predict_batch, predict_one
 
 BASE = "http://127.0.0.1:8000"
 INPUT = "data/processed/orders_clean.csv"
