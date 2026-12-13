@@ -29,6 +29,22 @@ def perceive(message):
     )
 
 
+# Order checks always run first. A separate policy question takes priority
+# over the order's wallet credit when composing the answer.
+POLICY_TOPIC = re.compile(
+    r"\b(?:polic(?:y|ies)|refund\w*|reversal\w*|cancel\w*|promo\w*|coupons?|"
+    r"discount\w*|cash on delivery|cod|gold|membership|missing|wrong|item\w*|"
+    r"stale|cold|quality|payment\w*|debited|charged|deducted|mobile|account|"
+    r"app|escalat\w*|unresolved|cashback|free delivery)\b",
+    re.I,
+)
+
+
+def policy_query(message):
+    # Keep the customer identifier out of semantic similarity calculations.
+    return re.sub(r"\s+", " ", re.sub(r"\bORD[0-9]{6}\b", "", message)).strip()
+
+
 def run_agent(message, session):
     inp = perceive(message)
     trace = []
@@ -100,16 +116,14 @@ def run_agent(message, session):
         chunks.append(
             dict(id="MEMORY", text="Welcome. How can I help with your order?")
         )
-    if not chunks or (
-        oid and re.search(r"policy|refund timeline|cancellation|promo code", lower)
-    ):
+    if not chunks or (oid and POLICY_TOPIC.search(message)):
         hits = call(
             search_policy,
-            message,
+            policy_query(message),
             f"Search handbook for the {inp['category']} enquiry.",
         )["results"]
-        if hits[0]["score"] >= MIN_SCORE:
-            chunks = hits + chunks
+        # An unsupported policy question must never fall back to an unrelated credit.
+        chunks = hits + chunks if hits[0]["score"] >= MIN_SCORE else []
     if chunks:
         chunks.extend(dict(id="TOOLS", text=json.dumps(t)) for t in trace)
     reply = mock_llm(build_prompt(message, chunks, context))
@@ -207,7 +221,7 @@ def evaluate():
 | Name or order reminder | Read key facts |
 | Short introduction without a question | Acknowledge the greeting |
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
-| Explicit policy, refund timeline, promo code or cancellation alongside an ID | Also search after the order checks |
+| Policy topic alongside an ID, including refunds, cancellations and missing items | Run all order checks first, then search without the ID. Answer the policy question first or refuse if evidence is insufficient |
 
 The category labels the policy enquiry. Every queue uses the same index since complaints can cross categories. The trace records the rule, tool name, argument and returned observation.""",
         "## Session",
