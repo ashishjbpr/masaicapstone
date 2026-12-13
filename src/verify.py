@@ -100,6 +100,32 @@ class Acceptance(unittest.TestCase):
         run_agent("My name is Neha.", session)
         self.assertEqual(session.facts.get("name"), "Neha")
 
+    def test_order_with_policy(self):
+        for question, policy in [
+            ("How long does a card refund take for ORD000266?", "[P02]"),
+            ("Can I cancel ORD000266 after the restaurant accepts?", "[P07]"),
+            ("How do I report a missing item for ORD000266?", "[P03]"),
+        ]:
+            with self.subTest(question=question):
+                r = run_agent(question, Memory())
+                self.assertEqual(
+                    actions(r),
+                    [
+                        "get_order_details",
+                        "check_delay_compensation",
+                        "predict_refund_risk",
+                        "search_policy",
+                    ],
+                )
+                self.assertTrue(r["answer"].endswith(policy), r["answer"])
+                self.assertNotIn("ORD000266", r["trace"][-1]["action_input"])
+                if policy == "[P02]":
+                    self.assertIn("5 to 7 business days", r["answer"])
+        for oid, expected in [("ORD00026", []), ("ORD999999", ["get_order_details"])]:
+            self.assertEqual(
+                actions(run_agent(f"Card refund for {oid}?", Memory())), expected
+            )
+
     def test_agent(self):
         self.assertTrue(perceive("I ordered lunch")["valid"])
         for q, n in [("", 0), ("ORD00026", 0), ("ORD999999", 1)]:

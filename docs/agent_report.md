@@ -8,7 +8,7 @@
 | Name or order reminder | Read key facts |
 | Short introduction without a question | Acknowledge the greeting |
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
-| Explicit policy, refund timeline, promo code or cancellation alongside an ID | Also search after the order checks |
+| Policy topic alongside an ID, including refunds, cancellations and missing items | Run all order checks first, then search without the ID. Answer the policy question first or refuse if evidence is insufficient |
 
 The category labels the policy enquiry. Every queue uses the same index since complaints can cross categories. The trace records the rule, tool name, argument and returned observation.
 
