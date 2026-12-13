@@ -75,8 +75,8 @@ def describe(d):
     return [
         "# Ticket routing",
         examples,
-        "Porter stemming groups surface forms cheaply for routing. A dictionary lemmatizer keeps the nouns delivery, quality and money intact. Porter produces "
-        + ", ".join(stemmer.stem(t) for t in ["delivery", "quality", "money"])
+        "Porter stemming groups surface forms cheaply for routing. A dictionary lemmatizer keeps the nouns delivery, quality and application intact. Porter produces "
+        + ", ".join(stemmer.stem(t) for t in ["delivery", "quality", "application"])
         + ".",
         *vectors(d.ticket_text.map(preprocess).tolist()),
         d.category.value_counts().to_frame(),

@@ -8,7 +8,7 @@
 |  3 | incomplete order delivered, the raita is absent https://help.example.com/t/6474       | incomplete order delivered the raita is absent                                    | incomplet order deliv raita absent                 |
 |  4 | order delayed by almost an hour, nobody is updating me, thanks                        | order delayed by almost an hour nobody is updating me thanks                      | order delay hour updat thank                       |
 
-Porter stemming groups surface forms cheaply for routing. A dictionary lemmatizer keeps the nouns delivery, quality and money intact. Porter produces deliveri, qualiti, money.
+Porter stemming groups surface forms cheaply for routing. A dictionary lemmatizer keeps the nouns delivery, quality and application intact. Porter produces deliveri, qualiti, applic.
 
 |    | method          |   vocabulary | shape      |    zero % |
 |---:|:----------------|-------------:|:-----------|----------:|
