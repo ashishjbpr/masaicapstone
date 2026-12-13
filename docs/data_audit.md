@@ -42,3 +42,16 @@
 | orders_last_90d      | 4080.000000 |  10.912990 |   5.775062 |   1.000000 |   5.000000 |  13.000000 |  15.000000 |   22.000000 |
 | avg_order_value_inr  | 4080.000000 | 370.720343 | 184.174252 | 156.000000 | 262.000000 | 298.500000 | 355.000000 |  963.000000 |
 | refund_requested     | 4080.000000 |   0.106863 |   0.308977 |   0.000000 |   0.000000 |   0.000000 |   0.000000 |    1.000000 |
+
+## Cleaning
+
+Keeping the first exact copy leaves 4000 unique IDs and 0 missing cells. Dates use day-month-year.
+The median rating (4.1) retains a typical point on the bounded rating scale. Median age (41.0) limits sensitivity to unusually old or young customers.
+The IQR fences flag 410 purchases. Deleting them would remove many plausible large baskets along with the eight injected extremes.
+
+## Features
+
+Distance bands are near up to 3 km, medium above 3 through 7 km and far above 7 km.
+Basic, Silver and Gold map to 0, 1 and 2. Alphabetical coding would place Gold below Silver and reverse their relative benefits.
+Scaling within each training fold keeps validation and test distributions out of the fitted scaler. Full-table imputation, outlier fences and customer segmentation remain a known simplification that exposes some distribution information.
+
