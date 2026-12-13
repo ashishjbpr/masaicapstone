@@ -92,3 +92,48 @@ def keywords(query, store):
 
     q = words(query)
     return sorted(store, key=lambda c: -len(q & words(c["text"])))[:3]
+
+
+def compare(sections, fixed):
+    notes = [
+        "Food and hour point to P04's complaint window rather than ETA.",
+        "Money back implies a refund, while money alone also matches reversals.",
+        "Forgot raita implies a missing item without saying missing.",
+        "Cold identifies food quality.",
+        "Debited without completion means deducted without confirmation. UPI alone suggests refunds.",
+        "Cash and order tie with generic order text under token overlap.",
+        "Placing and charge identify cancellation.",
+        "Coupons means promo codes.",
+        "Registered number identifies the account policy.",
+        "App matches the troubleshooting heading.",
+        "The fixed window emphasizes delivery fees and loses the membership qualification.",
+        "Unresolved escalation is implicit in nobody solved. A complaint resolution section outranks P12.",
+    ]
+    methods = ["section", "fixed", "keyword"]
+    counts = {name: [0, 0] for name in methods}
+    rows = []
+    for (q, target), note in zip(QUESTIONS, notes):
+        row = [q, target]
+        for name, hits in zip(
+            methods,
+            [
+                retrieve(q, store=sections),
+                retrieve(q, store=fixed),
+                keywords(q, sections),
+            ],
+        ):
+            row.append(
+                hits[0]["id"] + " " + "/".join(hits[0]["policies"])
+                if name == "fixed"
+                else hits[0]["id"]
+            )
+            for i, k in enumerate([1, 3]):
+                counts[name][i] += int(any(target in c["policies"] for c in hits[:k]))
+        rows.append(row + [note])
+    scores = pd.DataFrame(counts, index=["hit@1", "hit@3"]).T
+    for k in ("hit@1", "hit@3"):
+        scores[k + " %"] = scores[k] * 100 / len(QUESTIONS)
+    return [
+        pd.DataFrame(rows, columns=["question", "target", *methods, "interpretation"]),
+        scores,
+    ]
