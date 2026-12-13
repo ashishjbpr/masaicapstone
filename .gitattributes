@@ -1,0 +1,4 @@
+data/raw/* -text
+src/generate_data.py -text
+*.pkl binary
+*.pt binary
