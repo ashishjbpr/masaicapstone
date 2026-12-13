@@ -25,3 +25,90 @@ def perceive(message):
         valid=bool(message.strip())
         and all(re.fullmatch("ORD[0-9]{6}", r) for r in refs),
     )
+
+
+def run_agent(message, session):
+    inp = perceive(message)
+    trace = []
+    history = session.history_for_prompt()
+    recalled = session.recall(message)
+    facts = session.facts.copy()
+    context = dict(facts=facts, history=history, recalled=recalled)
+
+    def finish(reply, order=None):
+        result = dict(
+            answer=reply,
+            trace=trace,
+            perception=inp,
+            tokens=sum(len(t["text"].split()) for t in history),
+            dropped=len(history) < len(session.buffer),
+            recalled=recalled,
+        )
+        session.remember(message, reply, order)
+        return result
+
+    def call(tool, arg, rule):
+        obs = tool(arg)
+        trace.append(
+            dict(thought=rule, action=tool.__name__, action_input=arg, observation=obs)
+        )
+        return obs
+
+    if not inp["valid"]:
+        return finish(
+            "Please enter a message."
+            if not message.strip()
+            else "Please use ORD followed by exactly six digits."
+        )
+    lower = message.lower()
+    oid = inp["order_id"]
+    if not oid and re.search(r"\b(late|lateness|delay\w*|compensat\w*)\b", lower):
+        oid = facts.get("order_id", None)
+    chunks = []
+    if oid:
+        row = call(
+            get_order_details, oid, "Verify the order before checking eligibility."
+        )
+        if "error" in row:
+            return finish("Sorry, I could not find that order. Please check the ID.")
+        comp = call(
+            check_delay_compensation, oid, "Apply the inclusive P01 delay limits."
+        )
+        call(predict_refund_risk, oid, "Flag refund risk for human review.")
+        chunks.append(
+            dict(
+                id="P01",
+                text=f"Order {oid} had a delay of {comp['delay_min']} minutes. The wallet credit is INR {comp['amount_inr']}.",
+            )
+        )
+    elif re.search(r"earlier|previously|did i ask", lower):
+        if recalled:
+            r = recalled[0]
+            chunks.append(dict(id="MEMORY", text=f"Turn {r['turn']} — {r['text']}"))
+        else:
+            chunks.append(dict(id="MEMORY", text="There is no previous message."))
+    elif re.search(r"remind me|what is my name|which order", lower):
+        chunks.append(
+            dict(
+                id="MEMORY",
+                text=f"Name — {facts.get('name', 'unknown')}. Last order — {facts.get('order_id', 'unknown')}.",
+            )
+        )
+    elif re.search(r"\b(i am|my name is)\s+\w+ from ", lower):
+        chunks.append(
+            dict(id="MEMORY", text="Welcome. How can I help with your order?")
+        )
+    if not chunks or (
+        oid and re.search(r"policy|refund timeline|cancellation|promo code", lower)
+    ):
+        hits = call(
+            search_policy,
+            message,
+            f"Search handbook for the {inp['category']} enquiry.",
+        )["results"]
+        if hits[0]["score"] >= MIN_SCORE:
+            chunks = hits + chunks
+    if chunks:
+        chunks.extend(dict(id="TOOLS", text=json.dumps(t)) for t in trace)
+    reply = mock_llm(build_prompt(message, chunks, context))
+    return finish(reply, oid)
