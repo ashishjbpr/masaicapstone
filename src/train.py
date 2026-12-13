@@ -96,3 +96,43 @@ def baselines(x, y):
             overfit="likely" if gap > 0.05 else "limited evidence",
         )
     return models, scores
+
+
+from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
+
+
+def tune(x, y, models, scores):
+    searches = {
+        "Forest tuned": GridSearchCV(
+            models["Forest"],
+            dict(max_depth=[4, 8, None], min_samples_leaf=[1, 6, 18]),
+            cv=CV,
+            scoring="roc_auc",
+        ),
+        "XGB tuned": RandomizedSearchCV(
+            models["XGB"],
+            dict(
+                max_depth=[1, 2, 3, 5],
+                learning_rate=[0.03, 0.07, 0.15],
+                subsample=[0.7, 0.9, 1.0],
+                min_child_weight=[1, 5, 12],
+            ),
+            n_iter=10,
+            random_state=42,
+            cv=CV,
+            scoring="roc_auc",
+        ),
+    }
+    rows = []
+    for name, s in searches.items():
+        s.fit(x, y)
+        models[name] = s.best_estimator_
+        scores[name] = dict(
+            cv=s.best_score_, sd=s.cv_results_["std_test_score"][s.best_index_]
+        )
+        rows.append(
+            [name, len(s.cv_results_["params"]), str(s.best_params_), s.best_score_]
+        )
+    return pd.DataFrame(
+        rows, columns=["model", "combinations", "best_params_", "CV AUC"]
+    )
