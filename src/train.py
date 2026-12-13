@@ -67,3 +67,32 @@ def metrics(y, p, t=0.5):
         F1=f1_score(y, flag),
         AUC=roc_auc_score(y, p),
     )
+
+
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import cross_val_score
+from xgboost import XGBClassifier
+
+
+def baselines(x, y):
+    models = {
+        "Logistic": logistic(),
+        "Forest": RandomForestClassifier(
+            n_estimators=100, oob_score=True, random_state=42
+        ),
+        "XGB": XGBClassifier(n_estimators=100, n_jobs=2, random_state=42),
+    }
+    scores = {}
+    for name, m in models.items():
+        cv = cross_val_score(m, x, y, scoring="roc_auc", cv=CV)
+        m.fit(x, y)
+        train = roc_auc_score(y, m.predict_proba(x)[:, 1])
+        gap = train - cv.mean()
+        scores[name] = dict(
+            train=train,
+            cv=cv.mean(),
+            sd=cv.std(),
+            gap=gap,
+            overfit="likely" if gap > 0.05 else "limited evidence",
+        )
+    return models, scores
