@@ -58,3 +58,24 @@ def vectors(corpus):
         f"Ticket index {i} after preprocessing — {corpus[i]}. For refund, TF = {words.count('refund')}/{len(words)}, IDF = ln({len(corpus)}/{df}) = {math.log(len(corpus) / df):.8f}. Product = {tfidf_manual(corpus, i, 'refund'):.8f}.",
         top.rename("manual weight").to_frame(),
     ]
+
+
+def describe(d):
+    cleaned = d.ticket_text.map(clean_text)
+    assert cleaned.str.fullmatch("[a-z ]*").all()
+    examples = pd.DataFrame(
+        dict(
+            original=d.ticket_text,
+            cleaned=cleaned,
+            stemmed=d.ticket_text.map(preprocess),
+        )
+    ).head()
+    return [
+        "# Ticket routing",
+        examples,
+        "Porter stemming groups surface forms cheaply for routing. A dictionary lemmatizer keeps the nouns delivery, quality and money intact. Porter produces "
+        + ", ".join(stemmer.stem(t) for t in ["delivery", "quality", "money"])
+        + ".",
+        *vectors(d.ticket_text.map(preprocess).tolist()),
+        d.category.value_counts().to_frame(),
+    ]
