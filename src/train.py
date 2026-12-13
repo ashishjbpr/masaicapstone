@@ -173,3 +173,26 @@ def explain(x, y, z, w, models):
         top,
         f"Report-only test permutations show no clear independent signal (mean AUC drop at most one repeat standard deviation) for {weak or 'none'}. Correlated features can substitute for each other.",
     ]
+
+
+def fairness(z, w, p, t):
+    rows = {}
+    for city in ["Metro", "Tier-2"]:
+        mask = z["city_tier_" + city].eq(1)
+        r = metrics(w[mask], p[mask], t)
+        rows[city] = dict(
+            n=mask.sum(),
+            positives=w[mask].sum(),
+            flag_rate=(p[mask] >= t).mean(),
+            recall=r["recall"],
+            precision=r["precision"],
+            FPR=r["FP"] / (r["FP"] + r["TN"]),
+        )
+    table = pd.DataFrame(rows).T
+    gaps = table.iloc[:, 2:].diff().iloc[1].abs()
+    return [
+        "## City fairness",
+        table,
+        pd.DataFrame(dict(absolute_gap=gaps, acceptable=gaps <= 0.05)),
+        "Use five percentage points as an exploratory tolerance for each gap. Flag share measures parity, while recall and false-positive rate assess equalized odds. Precision measures reliability among flagged orders. Small positive counts make these findings indicative only. For gaps above tolerance, collect additional Tier-2 examples and evaluate group reweighting on new validation folds.",
+    ]
