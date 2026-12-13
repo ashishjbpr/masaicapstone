@@ -43,3 +43,26 @@ def fixed_chunks(text):
         )
         for i in range(0, len(text), 200)
     ]
+
+
+def cosine_sim(a, b):
+    den = np.linalg.norm(a) * np.linalg.norm(b)
+    return float(np.dot(a, b) / den) if den else 0.0
+
+
+def index():
+    text = Path("data/raw/policies.md").read_text(encoding="utf8")
+    sections, fixed = section_chunks(text), fixed_chunks(text)
+    assert len(sections) == 12
+    for chunks in (sections, fixed):
+        matrix = embed([c["text"] for c in chunks])
+        assert matrix.shape == (len(chunks), 384)
+        for c, v in zip(chunks, matrix):
+            c["vector"] = v.tolist()
+    a, b = ([c["vector"] for c in group] for group in [sections, fixed])
+    diff = np.abs(
+        cosine_similarity(a, b) - np.array([[cosine_sim(i, j) for j in b] for i in a])
+    ).max()
+    assert diff < 1e-6
+    STORE.write_text(json.dumps(sections), encoding="utf8")
+    return sections, fixed, diff
