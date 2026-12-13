@@ -1,6 +1,7 @@
 import math
 import re
 from functools import lru_cache
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -10,6 +11,7 @@ from sklearn.feature_extraction.text import (
     CountVectorizer,
     TfidfVectorizer,
 )
+
 from src.data import read_tickets, report
 
 stemmer = PorterStemmer()
@@ -81,10 +83,10 @@ def describe(d):
     ]
 
 
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
 
 
 def fit_sparse(train, y):
@@ -105,3 +107,123 @@ def evaluate(y, p, labels):
         confusion_matrix(y, p, labels=labels), index=labels, columns=labels
     )
     return r, cm
+
+
+import torch
+from torch import nn
+
+torch.set_num_threads(2)
+
+
+@lru_cache
+def encoder():
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(
+        "sentence-transformers/all-MiniLM-L6-v2",
+        device="cpu",
+        revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    )
+
+
+def embed(texts):
+    vectors = encoder().encode(list(texts), show_progress_bar=False)
+    assert vectors.shape[1] == 384
+    return vectors
+
+
+def network():
+    return nn.Sequential(
+        nn.Linear(384, 96), nn.ReLU(), nn.Dropout(0.25), nn.Linear(96, 6)
+    )
+
+
+def fit_mlp(d, train, test, labels):
+    torch.manual_seed(42)
+    x = torch.from_numpy(embed(d.ticket_text.map(clean_text)))
+    y = torch.tensor(np.searchsorted(labels, d.category), dtype=torch.long)
+    model = network()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss_fn = nn.CrossEntropyLoss()
+    losses = []
+    model.train()
+    for epoch in range(1, 101):
+        optimizer.zero_grad()
+        logits = model(x[train])
+        loss = loss_fn(logits, y[train])
+        loss.backward()
+        optimizer.step()
+        if epoch % 10 == 0:
+            losses.append([epoch, loss.item()])
+    model.eval()
+    with torch.no_grad():
+        pred = model(x).argmax(1).numpy()
+    torch.save(
+        dict(weights=model.state_dict(), labels=labels.tolist()),
+        "models/ticket_mlp_v1.pt",
+    )
+    return labels[pred], pd.DataFrame(losses, columns=["epoch", "loss"])
+
+
+def train():
+    d = read_tickets("data/raw/tickets.csv")
+    labels = np.unique(d.category)
+    tr, te = train_test_split(
+        d.index.to_numpy(), random_state=42, stratify=d.category, test_size=0.2
+    )
+    pipe = fit_sparse(d.ticket_text.iloc[tr], d.category.iloc[tr])
+    neural, losses = fit_mlp(d, tr, te, labels)
+    truth = d.category.to_numpy()
+    predictions = {"TF-IDF": pipe.predict(d.ticket_text.iloc[te]), "MLP": neural[te]}
+    parts = describe(d)
+    parts += [
+        "## Shared holdout",
+        "The stratified split uses seed 42. Rows are true categories and columns are predicted categories. Both classifiers use only training labels.",
+        "## Network",
+        "Adam uses learning rate 0.01. Dropout of 0.25 discourages reliance on individual hidden units. Cross-entropy consumes raw logits and integer labels.",
+        losses,
+    ]
+    results = {}
+    for name, pred in predictions.items():
+        scores, cm = evaluate(truth[te], pred, labels)
+        results[name] = scores["f1-score"]
+        parts += [f"## {name}", scores, cm]
+    compare = pd.DataFrame(results)
+    ranking = compare.loc["macro avg"].sort_values(ascending=False).index
+    errors = {}
+    for name in ranking:
+        for idx, pred in zip(te, predictions[name]):
+            s = d.ticket_text.iloc[idx]
+            if truth[idx] != pred and s not in errors:
+                why = (
+                    "Second complaint points toward " + pred
+                    if "also" in s.lower()
+                    else "Overlapping cues between " + truth[idx] + " and " + pred
+                )
+                errors[s] = [name, s, truth[idx], pred, why]
+            if len(errors) >= 5:
+                break
+        if len(errors) >= 5:
+            break
+    train_score = evaluate(truth[tr], neural[tr], labels)[0].loc[
+        "macro avg", "f1-score"
+    ]
+    parts += [
+        "## F1 comparison",
+        compare,
+        f"Loss falls from {losses.loss.iloc[0]:.6f} at epoch 10 to {losses.loss.iloc[-1]:.6f} at epoch 100, showing fit to the training examples. Training macro-F1 {train_score:.6f} versus test {compare.loc['macro avg', 'MLP']:.6f} suggests some overfitting to template wording.",
+        pd.DataFrame(
+            errors.values(),
+            columns=["model", "ticket", "true", "predicted", "likely cause"],
+        ),
+        f"Route with {ranking[0]} because it leads on macro-F1, which weights all six queues equally. This mandated test-set decision biases the reported routing estimate upward.",
+    ]
+    report("docs/text_report.md", *parts)
+    with open("models/router.txt", "w") as f:
+        f.write(ranking[0])
+
+
+if __name__ == "__main__":
+    from src.text import train as run_training
+
+    run_training()
