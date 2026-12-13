@@ -10,7 +10,9 @@
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
 | Policy topic alongside an ID, including refunds, cancellations and missing items | Run all order checks first, then search without the ID. Answer the policy question first or refuse if evidence is insufficient |
 
-The category labels the policy enquiry. Every queue uses the same index since complaints can cross categories. The trace records the rule, tool name, argument and returned observation.
+The agent searches the full handbook. When scores are within 0.04 of the leader and meet MIN_SCORE, the predicted queue breaks the tie. Late delivery favors P01, refund status P02, missing items P03, food quality P04, payment failure P05 and app or account issues P09 or P10. Otherwise the highest cosine wins. This heuristic leaves the Part D retrieval rankings unchanged. The trace records the rule, tool, argument, original ranking and selected policy.
+
+An introduction can set or correct the customer name. Ordinary updates such as "I am waiting for my order" leave the existing name intact.
 
 ## Session
 
@@ -46,6 +48,17 @@ Turn 3 reuses the order ID in key facts. Turn 11 reads the same dictionary after
 |  6 | Where is ORD00026?                              | none                                                             | Please use ORD followed by exactly six digits.                                                                                                                                                                                                                   | —     | True      |
 |  7 | How long does a card refund take?               | search_policy                                                    | Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02] | —     | True      |
 |  8 | (whitespace)                                    | none                                                             | Please enter a message.                                                                                                                                                                                                                                          | —     | True      |
+
+## Additional identity and mixed policy checks
+
+|    | message                                              | tools                                                                           | observed result                                                                                                                                                                                                                                                  |
+|---:|:-----------------------------------------------------|:--------------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  0 | Hi, I am Aarav from Pune.                            | none                                                                            | Welcome. How can I help with your order? [MEMORY]                                                                                                                                                                                                                |
+|  1 | I am waiting for my order.                           | search_policy                                                                   | Saved name remains Aarav                                                                                                                                                                                                                                         |
+|  2 | What is my name?                                     | none                                                                            | Name — Aarav. Last order — unknown. [MEMORY]                                                                                                                                                                                                                     |
+|  3 | How long does a card refund take for ORD000266?      | get_order_details, check_delay_compensation, predict_refund_risk, search_policy | Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02] |
+|  4 | Can I cancel ORD000266 after the restaurant accepts? | get_order_details, check_delay_compensation, predict_refund_risk, search_policy | An order can be cancelled free of charge within 60 seconds of placing it. After the restaurant accepts the order, a cancellation fee equal to 50 percent of the order value applies. Once the order is picked up it cannot be cancelled. [P07]                   |
+|  5 | How do I report a missing item for ORD000266?        | get_order_details, check_delay_compensation, predict_refund_risk, search_policy | A missing or incorrect item must be reported within 2 hours of delivery. Care will either refund the value of the affected item or arrange a replacement delivery, whichever the customer prefers. [P03]                                                         |
 
 ## Why one agent
 

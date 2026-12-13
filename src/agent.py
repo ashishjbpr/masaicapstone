@@ -45,6 +45,28 @@ def policy_query(message):
     return re.sub(r"\s+", " ", re.sub(r"\bORD[0-9]{6}\b", "", message)).strip()
 
 
+QUEUE_POLICIES = {
+    "late_delivery": {"P01"},
+    "refund_status": {"P02"},
+    "wrong_or_missing_item": {"P03"},
+    "food_quality": {"P04"},
+    "payment_failure": {"P05"},
+    "app_or_account": {"P09", "P10"},
+}
+CLOSE_SCORE = 0.04
+
+
+def select_policy(hits, category):
+    """Break close matches using the predicted queue without relaxing the evidence floor."""
+    if not hits or hits[0]["score"] < MIN_SCORE:
+        return None
+    preferred = QUEUE_POLICIES.get(category, set())
+    floor = max(MIN_SCORE, hits[0]["score"] - CLOSE_SCORE)
+    return next(
+        (h for h in hits if h["score"] >= floor and h["id"] in preferred), hits[0]
+    )
+
+
 def run_agent(message, session):
     inp = perceive(message)
     trace = []
@@ -123,7 +145,12 @@ def run_agent(message, session):
             f"Search handbook for the {inp['category']} enquiry.",
         )["results"]
         # An unsupported policy question must never fall back to an unrelated credit.
-        chunks = hits + chunks if hits[0]["score"] >= MIN_SCORE else []
+        chosen = select_policy(hits, inp["category"])
+        if chosen:
+            chunks = [chosen] + [h for h in hits if h is not chosen] + chunks
+        else:
+            chunks = []
+        trace[-1]["observation"]["selected_policy"] = chosen["id"] if chosen else None
     if chunks:
         chunks.extend(dict(id="TOOLS", text=json.dumps(t)) for t in trace)
     reply = mock_llm(build_prompt(message, chunks, context))
@@ -206,6 +233,31 @@ def scenarios(messages):
     return pd.DataFrame(rows, columns=["message", "tools", "answer", "INR", "matches"])
 
 
+def followup_checks():
+    rows = []
+    session = Memory()
+    for message, expected in [
+        ("Hi, I am Aarav from Pune.", "[MEMORY]"),
+        ("I am waiting for my order.", "Aarav"),
+        ("What is my name?", "Aarav"),
+        ("How long does a card refund take for ORD000266?", "[P02]"),
+        ("Can I cancel ORD000266 after the restaurant accepts?", "[P07]"),
+        ("How do I report a missing item for ORD000266?", "[P03]"),
+    ]:
+        result = run_agent(message, session)
+        assert session.facts.get("name") == "Aarav"
+        if message.startswith("I am waiting"):
+            rows.append(
+                [message, ", ".join(actions(result)), "Saved name remains Aarav"]
+            )
+        else:
+            assert expected in result["answer"]
+            rows.append(
+                [message, ", ".join(actions(result)) or "none", result["answer"]]
+            )
+    return pd.DataFrame(rows, columns=["message", "tools", "observed result"])
+
+
 def evaluate():
     cases = json.loads(Path("src/cases.json").read_text())
     turns = transcript(cases["messages"])
@@ -223,13 +275,17 @@ def evaluate():
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
 | Policy topic alongside an ID, including refunds, cancellations and missing items | Run all order checks first, then search without the ID. Answer the policy question first or refuse if evidence is insufficient |
 
-The category labels the policy enquiry. Every queue uses the same index since complaints can cross categories. The trace records the rule, tool name, argument and returned observation.""",
+The agent searches the full handbook. When scores are within 0.04 of the leader and meet MIN_SCORE, the predicted queue breaks the tie. Late delivery favors P01, refund status P02, missing items P03, food quality P04, payment failure P05 and app or account issues P09 or P10. Otherwise the highest cosine wins. This heuristic leaves the Part D retrieval rankings unchanged. The trace records the rule, tool, argument, original ranking and selected policy.
+
+An introduction can set or correct the customer name. Ordinary updates such as "I am waiting for my order" leave the existing name intact.""",
         "## Session",
         "Counts refer to whitespace words in the prior buffer sent with each prompt. Recall is ranked before inserting the current question.",
         turns,
         "Turn 3 reuses the order ID in key facts. Turn 11 reads the same dictionary after the introduction has left the buffer view. Turn 12 uses vector recall of turn 6, with cosine shown in the recalled column.",
         "## Fresh sessions and extra blank check",
         checks,
+        "## Additional identity and mixed policy checks",
+        followup_checks(),
         """## Why one agent
 
 One controller can enforce the same order validation for every ticket class.

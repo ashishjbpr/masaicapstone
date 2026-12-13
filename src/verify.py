@@ -8,7 +8,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.agent import Memory, actions, perceive, run_agent
+from src.agent import Memory, actions, perceive, run_agent, select_policy
 from src.data import clean_orders, read_orders
 from src.features import build_features
 from src.llm import REFUSAL, TEMPLATE, build_prompt, mock_llm
@@ -125,6 +125,14 @@ class Acceptance(unittest.TestCase):
             self.assertEqual(
                 actions(run_agent(f"Card refund for {oid}?", Memory())), expected
             )
+
+    def test_category_tie_break(self):
+        hits = [{"id": "P05", "score": 0.52}, {"id": "P02", "score": 0.50}]
+        self.assertEqual(select_policy(hits, "refund_status")["id"], "P02")
+        self.assertEqual(select_policy(hits, "payment_failure")["id"], "P05")
+        hits[1]["score"] = 0.3
+        self.assertEqual(select_policy(hits, "refund_status")["id"], "P05")
+        self.assertIsNone(select_policy([{"id": "P02", "score": 0.1}], "refund_status"))
 
     def test_agent(self):
         self.assertTrue(perceive("I ordered lunch")["valid"])
