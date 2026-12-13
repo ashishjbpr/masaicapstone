@@ -112,3 +112,40 @@ def run_agent(message, session):
         chunks.extend(dict(id="TOOLS", text=json.dumps(t)) for t in trace)
     reply = mock_llm(build_prompt(message, chunks, context))
     return finish(reply, oid)
+
+
+def actions(result):
+    return [step["action"] for step in result["trace"]]
+
+
+def transcript(messages):
+    session = Memory()
+    rows = []
+    for i, message in enumerate(messages, 1):
+        r = run_agent(message, session)
+        recall = " / ".join(
+            f"{a['turn']} ({a['score']:.6f}) {a['text']}" for a in r["recalled"]
+        )
+        rows.append(
+            [
+                i,
+                message,
+                r["answer"],
+                ", ".join(actions(r)) or "none",
+                r["tokens"],
+                r["dropped"],
+                recall,
+            ]
+        )
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "turn",
+            "user",
+            "answer",
+            "tools",
+            "prompt buffer words",
+            "dropped",
+            "recalled",
+        ],
+    )
