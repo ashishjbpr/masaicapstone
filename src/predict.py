@@ -1,6 +1,8 @@
 from functools import lru_cache
+
 import joblib
 import pandas as pd
+
 from src.features import build_features
 from src.train import design
 
@@ -29,7 +31,10 @@ def probabilities(d):
     f["segment"] = f.customer_id.map(segments())
     if f.segment.isna().any():
         raise ValueError("Unknown customer_id")
-    x = design(f).reindex(columns=pd.read_json("data/processed/risk_columns.json",typ="series").tolist(), fill_value=0)
+    x = design(f).reindex(
+        columns=pd.read_json("data/processed/risk_columns.json", typ="series").tolist(),
+        fill_value=0,
+    )
     return model.predict_proba(x)[:, 1].astype(float)
 
 
@@ -42,4 +47,3 @@ def predict_batch(input_csv, output_csv):
     p = probabilities(d)
     d.assign(probability=p, flag=p >= RISK_THRESHOLD).to_csv(output_csv, index=False)
     return p
-

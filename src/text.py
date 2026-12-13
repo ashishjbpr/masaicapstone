@@ -5,12 +5,18 @@ from functools import lru_cache
 import joblib
 import numpy as np
 import pandas as pd
+import torch
 from nltk.stem import PorterStemmer
 from sklearn.feature_extraction.text import (
     ENGLISH_STOP_WORDS,
     CountVectorizer,
     TfidfVectorizer,
 )
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from torch import nn
 
 from src.data import read_tickets, report
 
@@ -83,12 +89,6 @@ def describe(d):
     ]
 
 
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, confusion_matrix
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import make_pipeline
-
-
 def fit_sparse(train, y):
     pipe = make_pipeline(
         TfidfVectorizer(preprocessor=preprocess, ngram_range=(1, 2)),
@@ -108,9 +108,6 @@ def evaluate(y, p, labels):
     )
     return r, cm
 
-
-import torch
-from torch import nn
 
 torch.set_num_threads(2)
 
@@ -223,12 +220,6 @@ def train():
         f.write(ranking[0])
 
 
-if __name__ == "__main__":
-    from src.text import train as run_training
-
-    run_training()
-
-
 @lru_cache
 def router():
     with open("models/router.txt") as f:
@@ -251,3 +242,10 @@ def classify_ticket(text):
         with torch.no_grad():
             p = model(torch.from_numpy(embed([clean_text(text)]))).softmax(1)[0].numpy()
     return str(labels[p.argmax()]), float(p.max())
+
+
+if __name__ == "__main__":
+    # Keep the pickled vectorizer callable importable outside the CLI process.
+    from importlib import import_module
+
+    import_module("src.text").train()

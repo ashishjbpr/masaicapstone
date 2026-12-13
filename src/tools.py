@@ -1,7 +1,9 @@
 import re
 from functools import lru_cache
+
 import pandas as pd
-from src.predict import predict_one, RISK_THRESHOLD
+
+from src.predict import RISK_THRESHOLD, predict_one
 from src.rag import retrieve
 
 

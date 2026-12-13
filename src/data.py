@@ -1,6 +1,7 @@
 """Read the raw exports and write the audit and cleaned order table."""
 
 from pathlib import Path
+
 import pandas as pd
 
 
@@ -49,11 +50,6 @@ def audit(df):
     )
 
 
-if __name__ == "__main__":
-    raw = read_orders("data/raw/orders.csv")
-    audit(raw)
-
-
 def outliers(x):
     q1, q3 = x.quantile(0.25), x.quantile(0.75)
     margin = 1.5 * (q3 - q1)
@@ -93,10 +89,6 @@ def explore(df):
     )
 
 
-if __name__ == "__main__":
-    explore(raw)
-
-
 def clean_orders(df):
     d = df.drop_duplicates().copy()
     d["order_date"] = pd.to_datetime(d.order_date, format="%d-%m-%Y")
@@ -108,6 +100,9 @@ def clean_orders(df):
 
 
 if __name__ == "__main__":
+    raw = read_orders("data/raw/orders.csv")
+    audit(raw)
+    explore(raw)
     d = clean_orders(raw)
     assert len(d) == 4000
     d.to_csv("data/processed/orders_clean.csv", index=False)
