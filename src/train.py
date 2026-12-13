@@ -136,3 +136,12 @@ def tune(x, y, models, scores):
     return pd.DataFrame(
         rows, columns=["model", "combinations", "best_params_", "CV AUC"]
     )
+
+
+def costs(y, p):
+    table = pd.DataFrame({t: metrics(y, p, t) for t in [0.2, 0.3, 0.4, 0.5]}).T.drop(
+        columns="AUC"
+    )
+    table.index.name = "threshold"
+    table["cost INR"] = 15 * table.FP + 120 * table.FN
+    return table
