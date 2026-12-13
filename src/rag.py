@@ -66,3 +66,29 @@ def index():
     assert diff < 1e-6
     STORE.write_text(json.dumps(sections), encoding="utf8")
     return sections, fixed, diff
+
+
+def retrieve(query, k=3, store=STORE):
+    if isinstance(store, (str, Path)):
+        store = json.loads(Path(store).read_text(encoding="utf8"))
+    q = embed([query])[0].astype(float)
+    return sorted(
+        [
+            dict(
+                id=c["id"],
+                text=c["text"],
+                score=cosine_sim(q, c["vector"]),
+                policies=c["policies"],
+            )
+            for c in store
+        ],
+        key=lambda r: -r["score"],
+    )[:k]
+
+
+def keywords(query, store):
+    def words(s):
+        return set(re.findall("[a-z0-9]+", s.lower())) - ENGLISH_STOP_WORDS
+
+    q = words(query)
+    return sorted(store, key=lambda c: -len(q & words(c["text"])))[:3]
