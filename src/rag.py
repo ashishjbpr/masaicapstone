@@ -190,8 +190,18 @@ def evaluate():
         "Keyword ties follow handbook order. Fixed results show every overlapping section.",
         *compare(sections, fixed),
         *check(),
+        """## Keeping policies current
+
+A policy editor can change eligibility without collecting new labelled conversations.
+Rebuilding the section index immediately exposes revised wording to retrieval.
+For example, a change to the 30 or 60 minute thresholds also requires updating the P01 tool and its boundary tests.
+Citations let reviewers locate the exact source of a disputed answer.
+Fine-tuning alone makes outdated thresholds difficult to locate and remove.
+The unrelated questions test refusal, while the missed policies show why reviewers still matter.
+A trained risk model suits refund prediction because historical outcomes quantify how delay and ratings interact.""",
     )
 
 
 if __name__ == "__main__":
     evaluate()
+
