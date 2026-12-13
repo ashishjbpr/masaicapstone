@@ -149,3 +149,42 @@ def transcript(messages):
             "recalled",
         ],
     )
+
+
+def scenarios(messages):
+    rows = []
+    expected = [(104, 100), (58, 50), (30, 50), (29, 0), (8, 0)]
+    for i, q in enumerate(messages + ["   "]):
+        r = run_agent(q, Memory())
+        calls = actions(r)
+        comp = next(
+            (
+                t["observation"]
+                for t in r["trace"]
+                if t["action"] == "check_delay_compensation"
+            ),
+            {},
+        )
+        if i < 5:
+            ok = (comp.get("delay_min"), comp.get("amount_inr")) == expected[i] and r[
+                "answer"
+            ].endswith("[P01]")
+        elif i == 5:
+            ok = (
+                calls == ["get_order_details"]
+                and r["trace"][0]["observation"].get("error") == "Order not found"
+            )
+        elif i == 7:
+            ok = calls == ["search_policy"] and r["answer"].endswith("[P02]")
+        else:
+            ok = not calls and "Please" in r["answer"]
+        rows.append(
+            [
+                q.strip() or "(whitespace)",
+                ", ".join(calls) or "none",
+                r["answer"],
+                str(comp.get("amount_inr", "—")),
+                ok,
+            ]
+        )
+    return pd.DataFrame(rows, columns=["message", "tools", "answer", "INR", "matches"])
