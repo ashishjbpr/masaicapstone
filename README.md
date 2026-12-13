@@ -16,7 +16,7 @@ python -m pip install -r requirements.txt
 
 ## How to reproduce
 
-Run in order. The first embedding run needs internet access unless all-MiniLM-L6-v2 is cached. Set HF_HUB_OFFLINE=1 for subsequent offline runs. The prompt file is generated locally and ignored by Git.
+Run in order. The first embedding run needs internet access unless all-MiniLM-L6-v2 is cached. Set HF_HUB_OFFLINE=1 for subsequent offline runs. The tracked prompts/system_prompt.md contains the static template. Running src.llm regenerates it from the same template used for inference.
 
 ```powershell
 python src/generate_data.py
@@ -36,7 +36,7 @@ With the server running, run `python -m src.api_log` in a second activated termi
 
 ## Repository layout
 
-Generated inputs live in data/raw. All derived tables and the policy index live in data/processed. Reusable modules live in src, local prompt text in prompts, trained artifacts and the registry in models, and evaluation records in docs. The notebooks directory is reserved for exploration. app.py serves the API.
+Generated inputs live in data/raw. All derived tables and the policy index live in data/processed. Reusable modules live in src, the system prompt in prompts, trained artifacts and the registry in models, and evaluation records in docs. The notebooks directory is reserved for exploration. app.py serves the API.
 
 ## Versions used
 
@@ -81,7 +81,7 @@ These are proposed operating rules. Each trigger starts a retraining evaluation 
 
 ## Versioning
 
-This submission tracks code, locked dependencies, reports, raw and processed synthetic data, and trained files together in Git. The local prompt is regenerated from src/llm.py. For larger releases keep code, configuration, report text, registry and DVC pointers in Git. Put immutable datasets, fitted models and embedding indexes under DVC. Record source revision, library versions and data hashes together. Different input rows change imputation, cluster assignments, split membership and fitted parameters even with identical code and seed.
+This submission tracks code, locked dependencies, reports, raw and processed synthetic data, and trained files together in Git. The prompt template is versioned alongside src/llm.py. For larger releases keep code, configuration, report text, registry and DVC pointers in Git. Put immutable datasets, fitted models and embedding indexes under DVC. Record source revision, library versions and data hashes together. Different input rows change imputation, cluster assignments, split membership and fitted parameters even with identical code and seed.
 
 ## Responsible AI checklist
 
