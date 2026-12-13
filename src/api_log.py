@@ -42,6 +42,7 @@ def exchanges(d):
             for t in [
                 "My order ORD000266 was late.",
                 "Will I get any compensation for it?",
+                "How long does a card refund take for ORD000266?",
                 "Where is ORD00026?",
             ]
         ],
@@ -51,7 +52,16 @@ def exchanges(d):
             start = perf_counter()
             response = requests.post(BASE + "/" + path, json=data, timeout=180)
             elapsed = (perf_counter() - start) * 1000
-            assert response.status_code == (422 if i == 2 else 200), response.text
+            invalid = i == len(payloads) - 1
+            assert response.status_code == (422 if invalid else 200), response.text
+            if path == "ask" and not invalid:
+                reply = response.json()
+                if i == 2:
+                    assert reply["answer"].endswith("[P02]")
+                    assert "5 to 7 business days" in reply["answer"]
+                    assert reply["trace"][-1]["action"] == "search_policy"
+                else:
+                    assert "INR 100" in reply["answer"] and "ORD000266" in reply["answer"]
             parts += [
                 f"## POST /{path} — request {i + 1}",
                 block(data),

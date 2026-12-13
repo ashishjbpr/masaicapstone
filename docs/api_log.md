@@ -41,7 +41,7 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8000
 }
 ~~~
 
-HTTP 200 in 42.168 ms
+HTTP 200 in 41.111 ms
 
 ~~~json
 {
@@ -79,7 +79,7 @@ HTTP 200 in 42.168 ms
 }
 ~~~
 
-HTTP 200 in 36.245 ms
+HTTP 200 in 13.034 ms
 
 ~~~json
 {
@@ -117,7 +117,7 @@ HTTP 200 in 36.245 ms
 }
 ~~~
 
-HTTP 422 in 21.149 ms
+HTTP 422 in 2.469 ms
 
 ~~~json
 {
@@ -146,7 +146,7 @@ HTTP 422 in 21.149 ms
 }
 ~~~
 
-HTTP 200 in 8310.282 ms
+HTTP 200 in 8066.249 ms
 
 ~~~json
 {
@@ -163,7 +163,7 @@ HTTP 200 in 8310.282 ms
 }
 ~~~
 
-HTTP 200 in 29.611 ms
+HTTP 200 in 31.575 ms
 
 ~~~json
 {
@@ -180,7 +180,7 @@ HTTP 200 in 29.611 ms
 }
 ~~~
 
-HTTP 422 in 2.494 ms
+HTTP 422 in 53.614 ms
 
 ~~~json
 {
@@ -210,7 +210,7 @@ HTTP 422 in 2.494 ms
 }
 ~~~
 
-HTTP 200 in 33.358 ms
+HTTP 200 in 46.041 ms
 
 ~~~json
 {
@@ -263,7 +263,7 @@ HTTP 200 in 33.358 ms
 }
 ~~~
 
-HTTP 200 in 29.211 ms
+HTTP 200 in 43.860 ms
 
 ~~~json
 {
@@ -312,11 +312,98 @@ HTTP 200 in 29.211 ms
 ~~~json
 {
   "session_id": "example",
+  "message": "How long does a card refund take for ORD000266?"
+}
+~~~
+
+HTTP 200 in 56.979 ms
+
+~~~json
+{
+  "answer": "Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02]",
+  "trace": [
+    {
+      "thought": "Verify the order before checking eligibility.",
+      "action": "get_order_details",
+      "action_input": "ORD000266",
+      "observation": {
+        "order_id": "ORD000266",
+        "city": "Bengaluru",
+        "payment_mode": "UPI",
+        "promised_eta_min": 30,
+        "actual_delivery_min": 134,
+        "order_value_inr": 406,
+        "membership_level": "Gold",
+        "delay_min": 104
+      }
+    },
+    {
+      "thought": "Apply the inclusive P01 delay limits.",
+      "action": "check_delay_compensation",
+      "action_input": "ORD000266",
+      "observation": {
+        "delay_min": 104,
+        "amount_inr": 100,
+        "policy_id": "P01"
+      }
+    },
+    {
+      "thought": "Flag refund risk for human review.",
+      "action": "predict_refund_risk",
+      "action_input": "ORD000266",
+      "observation": {
+        "probability": 0.7570517659187317,
+        "flag": true
+      }
+    },
+    {
+      "thought": "Search handbook for the refund_status enquiry.",
+      "action": "search_policy",
+      "action_input": "How long does a card refund take for ?",
+      "observation": {
+        "results": [
+          {
+            "id": "P02",
+            "text": "## P02 - Refund Timelines\nApproved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed.",
+            "score": 0.7061477627198579,
+            "policies": [
+              "P02"
+            ]
+          },
+          {
+            "id": "P01",
+            "text": "## P01 - Late Delivery Compensation\nWhen an order arrives 30 minutes or more after the promised ETA, the customer receives a 50 INR wallet credit. When it arrives 60 minutes or more after the promised ETA, the credit is 100 INR. Credits are added automatically within 24 hours and do not need a request.",
+            "score": 0.37645252134297336,
+            "policies": [
+              "P01"
+            ]
+          },
+          {
+            "id": "P05",
+            "text": "## P05 - Failed Payments with Amount Deducted\nIf money is deducted but the order is not confirmed, the amount is reversed automatically within 48 hours. If the reversal has not appeared after 48 hours, the customer should contact care with the transaction reference.",
+            "score": 0.35643275972774147,
+            "policies": [
+              "P05"
+            ]
+          }
+        ],
+        "selected_policy": "P02"
+      }
+    }
+  ]
+}
+~~~
+
+## POST /ask — request 4
+
+~~~json
+{
+  "session_id": "example",
   "message": "Where is ORD00026?"
 }
 ~~~
 
-HTTP 422 in 18.114 ms
+HTTP 422 in 42.870 ms
 
 ~~~json
 {
@@ -326,10 +413,10 @@ HTTP 422 in 18.114 ms
 
 ## Warm local inference
 
-|    | mode   |   orders |    total ms |   ms per order |
-|---:|:-------|---------:|------------:|---------------:|
-|  0 | single |      100 | 1441.748800 |      14.417488 |
-|  1 | batch  |     4000 |   50.911800 |       0.012728 |
+|    | mode   |   orders |   total ms |   ms per order |
+|---:|:-------|---------:|-----------:|---------------:|
+|  0 | single |      100 | 842.115700 |       8.421157 |
+|  1 | batch  |     4000 |  73.661200 |       0.018415 |
 
 The maximum absolute difference across 100 sampled in-memory probabilities was 0. Batch timing includes reading and writing the CSV.
 
