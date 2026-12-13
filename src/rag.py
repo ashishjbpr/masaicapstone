@@ -1,12 +1,14 @@
 import json
 import re
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from sklearn.metrics.pairwise import cosine_similarity
-from src.text import embed
+
 from src.data import report
+from src.text import embed
 
 STORE = Path("data/processed/policies.json")
 QUESTIONS = json.loads(Path("src/questions.json").read_text())
@@ -137,3 +139,59 @@ def compare(sections, fixed):
         pd.DataFrame(rows, columns=["question", "target", *methods, "interpretation"]),
         scores,
     ]
+
+
+from src.llm import REFUSAL, build_prompt, mock_llm
+
+MIN_SCORE = 0.20
+
+
+def answer(query):
+    hits = retrieve(query)
+    return mock_llm(
+        build_prompt(query, hits if hits[0]["score"] >= MIN_SCORE else [], [])
+    )
+
+
+def check():
+    rows = []
+    for q, target in QUESTIONS + [(q, None) for q in OUT]:
+        reply = answer(q)
+        rows.append(
+            [
+                q,
+                target,
+                retrieve(q)[0]["score"],
+                reply,
+                reply.endswith(f"[{target}]") if target else reply == REFUSAL,
+            ]
+        )
+    table = pd.DataFrame(
+        rows, columns=["question", "target", "cosine", "answer", "correct"]
+    )
+    inside, outside = table.iloc[:12], table.iloc[12:]
+    return [
+        "## Citation and refusal check",
+        table,
+        f"The maximum unrelated score was {outside.cosine.max():.6f} and the minimum relevant score was {inside.cosine.min():.6f}. MIN_SCORE = {MIN_SCORE} falls between them. These examples calibrate the rule and cannot demonstrate generalization. Correct citations {inside.correct.sum()}/12, false refusals {(inside.answer == REFUSAL).sum()}/12 and correct refusals {outside.correct.sum()}/3. A high score can still retrieve the wrong rule.",
+    ]
+
+
+def evaluate():
+    sections, fixed, diff = index()
+    examples = ["~~~\n" + c["text"] + "\n~~~" for c in fixed[1:4]]
+    report(
+        "docs/rag_report.md",
+        "# Handbook retrieval",
+        f"{len(sections)} whole sections and {len(fixed)} fixed windows of 200 characters produce 384-dimensional embeddings. Across {len(sections) * len(fixed)} pairs the largest absolute cosine error is {diff:.3e}.",
+        "Windows 2 through 4 split sentences, separating conditions from amounts or deadlines. Overlap grants credit even when only a fragment survives.",
+        *examples,
+        "## Retrieval over 12 questions",
+        "Keyword ties follow handbook order. Fixed results show every overlapping section.",
+        *compare(sections, fixed),
+        *check(),
+    )
+
+
+if __name__ == "__main__":
+    evaluate()
