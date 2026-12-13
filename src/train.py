@@ -1,9 +1,11 @@
 from datetime import date
 from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, train_test_split
+
 from src.data import report
 
 
@@ -35,16 +37,16 @@ def split():
 
 CV = StratifiedKFold(5, shuffle=True, random_state=42)
 
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
     roc_auc_score,
 )
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 
 def logistic(penalty="l2"):
@@ -196,3 +198,96 @@ def fairness(z, w, p, t):
         pd.DataFrame(dict(absolute_gap=gaps, acceptable=gaps <= 0.05)),
         "Use five percentage points as an exploratory tolerance for each gap. Flag share measures parity, while recall and false-positive rate assess equalized odds. Precision measures reliability among flagged orders. Small positive counts make these findings indicative only. For gaps above tolerance, collect additional Tier-2 examples and evaluate group reweighting on new validation folds.",
     ]
+
+
+def evaluate(x, z, y, w, models, scores, search):
+    winner = lambda names: max(names, key=lambda n: scores[n]["cv"])
+    first = winner(list(models)[:3])
+    best = winner(models)
+    probs = {n: m.predict_proba(z)[:, 1] for n, m in models.items()}
+    results = pd.DataFrame(
+        {n: {**scores[n], **metrics(w, p)} for n, p in probs.items()}
+    ).T.fillna("—")
+    table = costs(w, probs[best])
+    t = table["cost INR"].idxmin()
+    print(table)
+    counts = pd.DataFrame(
+        [a.value_counts().to_dict() for a in [y, w]], index=["train", "test"]
+    )
+    counts["refund %"] = [100 * y.mean(), 100 * w.mean()]
+    path = "docs/modelling_report.md"
+    head = Path(path).read_text(encoding="utf8").split("## Split")[0].strip()
+    cm = confusion_matrix(w, probs["Logistic"] >= 0.5)
+    report(
+        path,
+        head,
+        "## Split",
+        counts,
+        f"Always predicting no refund gives {1 - w.mean():.6f} accuracy. The majority class dominates accuracy. This rule misses every refund.",
+        "## Logistic confusion at 0.5",
+        pd.DataFrame(
+            cm, index=["actual 0", "actual 1"], columns=["predict 0", "predict 1"]
+        ),
+        "## Model comparison at 0.5",
+        "AUC ranks positives across thresholds despite imbalance. Five stratified training folds supply cv and sd. Training AUC gaps above 0.05 suggest overfitting. TN through AUC use the holdout.",
+        results,
+        search,
+        f"Highest mean training CV AUC selects {first} for v1 and {best} for v2 before any holdout comparison.",
+        "## Intervention cost",
+        table,
+        f"At INR 15 per false alarm and INR 120 per missed refund, {t} minimizes cost. Choosing the threshold on this test set makes its estimated savings optimistic.",
+        *explain(x, y, z, w, models),
+        *fairness(z, w, probs[best], t),
+    )
+    pd.Series(x.columns).to_json("data/processed/risk_columns.json", orient="values")
+    registry = []
+    for v, name in enumerate([first, best], 1):
+        file = f"model_v{v}.pkl"
+        joblib.dump(models[name], "models/" + file, compress=3)
+        params = models[name].get_params()
+        keys = [
+            "logisticregression__C",
+            "logisticregression__solver",
+            "max_depth",
+            "min_samples_leaf",
+            "learning_rate",
+            "n_estimators",
+            "min_child_weight",
+            "subsample",
+            "random_state",
+        ]
+        registry.append(
+            [
+                file,
+                "data/processed/orders_model.csv",
+                name,
+                str({k: params[k] for k in keys if k in params}),
+                results.loc[name, "AUC"],
+                results.loc[name, "F1"],
+                date.today(),
+            ]
+        )
+    report(
+        "models/model_registry.md",
+        "# Model registry",
+        pd.DataFrame(
+            registry,
+            columns=[
+                "file",
+                "data",
+                "type",
+                "parameters",
+                "test AUC",
+                "test F1 at 0.5",
+                "date",
+            ],
+        ),
+    )
+
+
+if __name__ == "__main__":
+    x, z, y, w = split()
+    models, scores = baselines(x, y)
+    search = tune(x, y, models, scores)
+    evaluate(x, z, y, w, models, scores, search)
+
