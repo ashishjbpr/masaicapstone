@@ -26,3 +26,35 @@ def preprocess(s):
     return " ".join(
         stemmer.stem(t) for t in clean_text(s).split() if t not in ENGLISH_STOP_WORDS
     )
+
+
+def tfidf_manual(corpus, doc_index, term):
+    docs = [s.split() if isinstance(s, str) else s for s in corpus]
+    d = docs[doc_index]
+    df = sum(term in doc for doc in docs)
+    return d.count(term) / len(d) * math.log(len(docs) / df) if df and d else 0.0
+
+
+def vectors(corpus):
+    rows = []
+    for vec in [CountVectorizer(), TfidfVectorizer()]:
+        m = vec.fit_transform(corpus)
+        rows.append(
+            [
+                type(vec).__name__,
+                len(vec.vocabulary_),
+                str(m.shape),
+                100 * (1 - m.nnz / np.prod(m.shape)),
+            ]
+        )
+    i = next(i for i, s in enumerate(corpus) if "refund" in s.split())
+    words = corpus[i].split()
+    df = sum("refund" in s.split() for s in corpus)
+    top = pd.Series(
+        {t: tfidf_manual(corpus, i, t) for t in sorted(set(words))}
+    ).nlargest(5)
+    return [
+        pd.DataFrame(rows, columns=["method", "vocabulary", "shape", "zero %"]),
+        f"Ticket index {i} after preprocessing — {corpus[i]}. For refund, TF = {words.count('refund')}/{len(words)}, IDF = ln({len(corpus)}/{df}) = {math.log(len(corpus) / df):.8f}. Product = {tfidf_manual(corpus, i, 'refund'):.8f}.",
+        top.rename("manual weight").to_frame(),
+    ]
