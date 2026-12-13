@@ -6,7 +6,7 @@
 | Explicit ID or remembered ID for delay or compensation | Look up once and stop on error. Otherwise compute credit and risk regardless of category |
 | Earlier question | Quote the closest prior user turn |
 | Name or order reminder | Read key facts |
-| Introduction with location | Acknowledge the greeting |
+| Short introduction without a question | Acknowledge the greeting |
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
 | Explicit policy, refund timeline, promo code or cancellation alongside an ID | Also search after the order checks |
 
