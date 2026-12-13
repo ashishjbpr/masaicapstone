@@ -64,7 +64,9 @@ class Acceptance(unittest.TestCase):
         )
 
     def test_committed_prompt(self):
-        self.assertEqual(Path("prompts/system_prompt.md").read_text(encoding="utf8"), TEMPLATE)
+        self.assertEqual(
+            Path("prompts/system_prompt.md").read_text(encoding="utf8"), TEMPLATE
+        )
         for label in ("Goal", "Context", "Constraint", "Format", "Example"):
             self.assertIn(label, TEMPLATE.splitlines())
 
@@ -83,6 +85,20 @@ class Acceptance(unittest.TestCase):
         prompt = build_prompt("refund", hits, [])
         self.assertEqual(mock_llm(prompt), mock_llm(prompt))
         self.assertTrue(mock_llm(prompt).endswith("[P02]"))
+
+    def test_identity(self):
+        session = Memory()
+        run_agent("Hi, I am Aarav from Pune.", session)
+        for message in [
+            "I am waiting for my order.",
+            "I am upset.",
+            "I am calling from work.",
+        ]:
+            run_agent(message, session)
+        self.assertEqual(session.facts, {"name": "Aarav", "city": "Pune"})
+        self.assertIn("Aarav", run_agent("What is my name?", session)["answer"])
+        run_agent("My name is Neha.", session)
+        self.assertEqual(session.facts.get("name"), "Neha")
 
     def test_agent(self):
         self.assertTrue(perceive("I ordered lunch")["valid"])

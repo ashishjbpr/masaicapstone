@@ -6,7 +6,7 @@ import pandas as pd
 
 from src.data import report
 from src.llm import build_prompt, mock_llm
-from src.memory import Memory
+from src.memory import Memory, introduction
 from src.rag import MIN_SCORE
 from src.text import classify_ticket
 from src.tools import (
@@ -96,7 +96,7 @@ def run_agent(message, session):
                 text=f"Name — {facts.get('name', 'unknown')}. Last order — {facts.get('order_id', 'unknown')}.",
             )
         )
-    elif re.search(r"\b(i am|my name is)\s+\w+ from ", lower):
+    elif introduction(message) and "?" not in message and len(message.split()) <= 8:
         chunks.append(
             dict(id="MEMORY", text="Welcome. How can I help with your order?")
         )
@@ -205,7 +205,7 @@ def evaluate():
 | Explicit ID or remembered ID for delay or compensation | Look up once and stop on error. Otherwise compute credit and risk regardless of category |
 | Earlier question | Quote the closest prior user turn |
 | Name or order reminder | Read key facts |
-| Introduction with location | Acknowledge the greeting |
+| Short introduction without a question | Acknowledge the greeting |
 | Other enquiries in any ticket category | Search the handbook and require the score threshold |
 | Explicit policy, refund timeline, promo code or cancellation alongside an ID | Also search after the order checks |
 
