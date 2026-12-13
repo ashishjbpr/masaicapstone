@@ -227,3 +227,27 @@ if __name__ == "__main__":
     from src.text import train as run_training
 
     run_training()
+
+
+@lru_cache
+def router():
+    with open("models/router.txt") as f:
+        if f.read().strip() == "TF-IDF":
+            return joblib.load("models/ticket_tfidf_v1.pkl"), None
+    checkpoint = torch.load(
+        "models/ticket_mlp_v1.pt", map_location="cpu", weights_only=True
+    )
+    model = network()
+    model.load_state_dict(checkpoint["weights"])
+    return model.eval(), checkpoint["labels"]
+
+
+def classify_ticket(text):
+    model, labels = router()
+    if labels is None:
+        p = model.predict_proba([text])[0]
+        labels = model.classes_
+    else:
+        with torch.no_grad():
+            p = model(torch.from_numpy(embed([clean_text(text)]))).softmax(1)[0].numpy()
+    return str(labels[p.argmax()]), float(p.max())
