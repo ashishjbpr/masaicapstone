@@ -188,3 +188,49 @@ def scenarios(messages):
             ]
         )
     return pd.DataFrame(rows, columns=["message", "tools", "answer", "INR", "matches"])
+
+
+def evaluate():
+    cases = json.loads(Path("src/cases.json").read_text())
+    turns = transcript(cases["messages"])
+    checks = scenarios(cases["scenarios"])
+    report(
+        "docs/agent_report.md",
+        "# Care workflow",
+        """| Condition in priority order | Action |
+|---|---|
+| Empty or malformed | Refuse without tools |
+| Explicit ID or remembered ID for delay or compensation | Look up once and stop on error. Otherwise compute credit and risk regardless of category |
+| Earlier question | Quote the closest prior user turn |
+| Name or order reminder | Read key facts |
+| Introduction with location | Acknowledge the greeting |
+| Other enquiries in any ticket category | Search the handbook and require the score threshold |
+| Explicit policy, refund timeline, promo code or cancellation alongside an ID | Also search after the order checks |
+
+The category labels the policy enquiry. Every queue uses the same index since complaints can cross categories. The trace records the rule, tool name, argument and returned observation.""",
+        "## Session",
+        "Counts refer to whitespace words in the prior buffer sent with each prompt. Recall is ranked before inserting the current question.",
+        turns,
+        "Turn 3 reuses the order ID in key facts. Turn 11 reads the same dictionary after the introduction has left the buffer view. Turn 12 uses vector recall of turn 6, with cosine shown in the recalled column.",
+        "## Fresh sessions and extra blank check",
+        checks,
+        """## Why one agent
+
+One controller can enforce the same order validation for every ticket class.
+A single session owns the facts and history, avoiding conflicting copies.
+The four local tools have short calls and deterministic responsibilities.
+Each tool result remains visible in one trace for review.
+Separate agents would help if payments required privileged access or asynchronous review.
+A triage agent would hand a redacted issue and verified order ID to a payments specialist.
+That specialist would return an outcome and policy ID to a response agent, keeping payment details private.""",
+    )
+    assert checks.matches.all() and turns["prompt buffer words"].max() <= 150
+    assert "104 minutes" in turns.answer.iloc[2] and "INR 100" in turns.answer.iloc[2]
+    assert turns.dropped.iloc[10] and all(
+        s in turns.answer.iloc[10] for s in ["Aarav", "ORD000266"]
+    )
+    assert "Turn 6" in turns.answer.iloc[11]
+
+
+if __name__ == "__main__":
+    evaluate()
