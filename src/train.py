@@ -145,3 +145,31 @@ def costs(y, p):
     table.index.name = "threshold"
     table["cost INR"] = 15 * table.FP + 120 * table.FN
     return table
+
+
+from sklearn.inspection import permutation_importance
+
+
+def explain(x, y, z, w, models):
+    l1 = logistic("l1").fit(x, y)[-1].coef_[0]
+    l2 = models["Logistic"][-1].coef_[0]
+    forest = models["Forest"]
+    imp = pd.Series(forest.feature_importances_, index=x.columns).nlargest(10)
+    perm = permutation_importance(
+        forest, z, w, scoring="roc_auc", n_repeats=5, random_state=42
+    )
+    top = pd.DataFrame(
+        dict(
+            impurity=imp,
+            AUC_drop=pd.Series(perm.importances_mean, index=x.columns)[imp.index],
+            sd=pd.Series(perm.importances_std, index=x.columns)[imp.index],
+        )
+    )
+    weak = ", ".join(top.index[top.AUC_drop <= top.sd])
+    return [
+        "## Interpretation",
+        f"With liblinear and C=1, L2 has {(l2 == 0).sum()} exact zeros and L1 has {(l1 == 0).sum()}. L1 drops {', '.join(x.columns[l1 == 0])}.",
+        f"Untuned forest OOB accuracy is {forest.oob_score_:.6f}. Long delays break delivery promises and low ratings can signal poor service. Continuous noise variables can also rank high because trees can try more split points.",
+        top,
+        f"Report-only test permutations show no clear independent signal (mean AUC drop at most one repeat standard deviation) for {weak or 'none'}. Correlated features can substitute for each other.",
+    ]
