@@ -59,6 +59,36 @@ def exchanges(d):
     return parts
 
 
+def benchmark(d):
+    sample = d.sample(n=100, random_state=42)
+    records = sample.to_dict("records")
+    predict_one(records[0])
+    start = perf_counter()
+    single = np.array([predict_one(r) for r in records])
+    elapsed = (perf_counter() - start) * 1000
+    start = perf_counter()
+    batch = predict_batch(INPUT, "data/processed/risk_predictions.csv")
+    total = (perf_counter() - start) * 1000
+    delta = np.abs(batch[sample.index] - single).max()
+    assert delta <= 1e-9
+    table = pd.DataFrame(
+        [
+            ["single", 100, elapsed, elapsed / 100],
+            ["batch", len(d), total, total / len(d)],
+        ],
+        columns=["mode", "orders", "total ms", "ms per order"],
+    )
+    return [
+        "## Warm local inference",
+        table,
+        f"The maximum absolute difference across 100 sampled in-memory probabilities was {delta:.12g}. Batch timing includes reading and writing the CSV.",
+        """Live chat uses a single order so the customer receives an immediate risk review flag.
+A nightly care queue can process the complete export at once.
+The batch path shares feature construction across orders and amortizes file access.
+The HTTP measurements above also include request handling and initial model loading.""",
+    ]
+
+
 if __name__ == "__main__":
     d = pd.read_csv(INPUT).drop(columns="refund_requested")
-    report("docs/api_log.md", *exchanges(d))
+    report("docs/api_log.md", *exchanges(d), *benchmark(d))

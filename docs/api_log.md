@@ -323,3 +323,17 @@ HTTP 422 in 18.114 ms
   "detail": "Please use ORD followed by exactly six digits."
 }
 ~~~
+
+## Warm local inference
+
+|    | mode   |   orders |    total ms |   ms per order |
+|---:|:-------|---------:|------------:|---------------:|
+|  0 | single |      100 | 1441.748800 |      14.417488 |
+|  1 | batch  |     4000 |   50.911800 |       0.012728 |
+
+The maximum absolute difference across 100 sampled in-memory probabilities was 0. Batch timing includes reading and writing the CSV.
+
+Live chat uses a single order so the customer receives an immediate risk review flag.
+A nightly care queue can process the complete export at once.
+The batch path shares feature construction across orders and amortizes file access.
+The HTTP measurements above also include request handling and initial model loading.
