@@ -79,3 +79,29 @@ def describe(d):
         *vectors(d.ticket_text.map(preprocess).tolist()),
         d.category.value_counts().to_frame(),
     ]
+
+
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report, confusion_matrix
+
+
+def fit_sparse(train, y):
+    pipe = make_pipeline(
+        TfidfVectorizer(preprocessor=preprocess, ngram_range=(1, 2)),
+        LogisticRegression(C=5, random_state=42),
+    )
+    pipe.fit(train, y)
+    joblib.dump(pipe, "models/ticket_tfidf_v1.pkl")
+    return pipe
+
+
+def evaluate(y, p, labels):
+    r = pd.DataFrame(
+        classification_report(y, p, labels=labels, output_dict=True, zero_division=0)
+    ).T.loc[[*labels, "macro avg"]]
+    cm = pd.DataFrame(
+        confusion_matrix(y, p, labels=labels), index=labels, columns=labels
+    )
+    return r, cm
